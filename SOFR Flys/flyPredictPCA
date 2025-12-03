@@ -1,0 +1,62 @@
+import pandas as pd
+import numpy as np
+from sklearn.decomposition import PCA
+from sklearn.linear_model import LinearRegression
+import matplotlib.pyplot as plt
+
+# Load Excel data
+file_path = "nssCheck1 Live.xlsx"
+sheet_name = "sofrHistoric"
+df = pd.read_excel(file_path, sheet_name=sheet_name)
+
+# Set the reference fly
+reference_fly = 'SRA8'
+
+# Extract fly columns only (assuming first is date)
+fly_columns = df.columns.dropna()[1:]
+ref_idx = fly_columns.get_loc(reference_fly)
+
+# Include one before and all after the reference fly
+relevant_flies = fly_columns[max(0, ref_idx - 1):]
+df_flies = df[relevant_flies].dropna()
+
+# Step 1: PCA on all the relevant flies
+X_full = df_flies.values
+pca = PCA(n_components=min(len(relevant_flies), 5))
+X_pca = pca.fit_transform(X_full)
+
+# Step 2: Regress PCA scores on the reference fly
+reference_values = df_flies[reference_fly].values.reshape(-1, 1)
+pca_predictions = []
+
+# Regress each PCA component separately
+for i in range(X_pca.shape[1]):
+    model = LinearRegression().fit(reference_values, X_pca[:, i])
+    pca_predictions.append(model)
+
+# Step 3: Predict what the curve would look like for a given fly move
+def predict_curve_change(delta_fly_ticks):
+    # Assume current fly value is zero (just focus on change)
+    new_fly_value = delta_fly_ticks
+    predicted_pca_scores = np.array([reg.predict([[new_fly_value]])[0] for reg in pca_predictions])
+    
+    # Reconstruct full curve movement from predicted PCA scores
+    reconstructed_move = pca.inverse_transform(predicted_pca_scores.reshape(1, -1)).flatten()
+    
+    result = pd.Series(reconstructed_move, index=relevant_flies)
+    return result
+
+# Example: Predict curve change if SRA8 moves down by 1 tick (-0.01)
+predicted_change = predict_curve_change(0.5)
+
+# Print result
+print(f"\nPredicted curve move if {reference_fly} moves -0.01:\n")
+print(predicted_change.round(4))
+
+# Plot predicted curve change
+plt.figure(figsize=(10, 5))
+predicted_change.plot(kind='bar', title=f"Predicted Change if {reference_fly} moves 0.5")
+plt.ylabel("Fly Value Change")
+plt.grid(True)
+plt.tight_layout()
+plt.show()
