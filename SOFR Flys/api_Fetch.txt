@@ -1,0 +1,25 @@
+@st.cache_data(show_spinner="Fetching data from API...")
+def fetch_and_calculate_flies(token, instruments, count=200):
+    url = "https://qh-api.corp.hertshtengroup.com/api/v2/ohlc/"
+    headers = {"Authorization": f"Bearer {token}"}
+    params = {
+        "instruments": ",".join(instruments),
+        "interval": "1D",
+        "count": count
+    }
+    
+    response = requests.get(url, headers=headers, params=params)
+    if response.status_code != 200:
+        st.error(f"API Error {response.status_code}: {response.text}")
+        return None
+        
+    data = response.json()
+    if not data:
+        st.warning("No data returned from API.")
+        return None
+        
+    # Convert JSON to DataFrame
+    df_raw = pd.DataFrame(data)
+    
+    # Convert 'time' to datetime and sort
+    df_raw['Date'] = pd.to_datetime(df_raw['time'], unit='ms')
