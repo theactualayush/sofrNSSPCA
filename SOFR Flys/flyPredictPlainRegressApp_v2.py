@@ -108,7 +108,7 @@ def fetch_and_calculate_flies(token, instruments, count=200):
         
         fly_name = f"{leg1}-{leg2}-{leg3}"
         # Fly = Leg1 - 2*Leg2 + Leg3
-        fly_df[fly_name] = df_pivot[leg1] - 2 * df_pivot[leg2] + df_pivot[leg3]
+        fly_df[fly_name] = (df_pivot[leg1] - 2 * df_pivot[leg2] + df_pivot[leg3]) * 100
         
     return fly_df.dropna(how='all')
 
@@ -214,6 +214,7 @@ if api_token and instruments_list:
                         
                         # Get the latest actual prices from the dataframe to act as "Current"
                         latest_data = df_reset.iloc[-1]
+                        live_date = pd.to_datetime(latest_data['Date']).strftime('%Y-%m-%d')
                         
                         # Build comparison dataframe
                         comparison_data = []
@@ -238,6 +239,7 @@ if api_token and instruments_list:
                         comparison_df = pd.DataFrame(comparison_data)
 
                         st.subheader("Live vs Predicted Prices")
+                        st.caption(f"Live prices as of: **{live_date}**")
                         
                         # Display both as a Table
                         # Format the DataFrame to look cleaner in Streamlit
